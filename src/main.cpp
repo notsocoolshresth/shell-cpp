@@ -97,14 +97,12 @@ int  runExecutable(const std::string& command)
         return -1; // Executable not found
     }
     std::vector<char*> args;
+    args.push_back(const_cast<char*>(word.c_str()));
     while((ss>>word))
     {
       args.push_back(const_cast<char*>(word.c_str()));
     }
     args.push_back(nullptr); // Null-terminate the arguments array
-    for(auto& arg : args) {
-        std::cout << arg << " ";
-    }
     execv(path.c_str(), args.data());
     return 0;
 }
