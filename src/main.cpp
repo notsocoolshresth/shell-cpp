@@ -7,6 +7,39 @@
 #include <unistd.h> 
 #include <filesystem>
 
+string findExecutableInPath(const std::string& executableName) {
+  /*
+  Given an executable name, this function searches through the directories listed in path 
+  environment variable and returns the full path of the executable if found and is executable.
+  Otherwise, it returns an empty string.
+  */
+    const char *name = "PATH";
+    const char *env_p = getenv(name);
+    if(env_p)
+    {
+        std::string pathEnv(env_p);
+        std::stringstream sspath(pathEnv);
+        std::string dir;
+        while (std::getline(sspath, dir, ':'))
+        {
+          try {
+              for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+                
+                  if(entry.path().string().substr(size(dir)+1) != executableName)continue;
+                  const char* path_name = entry.path().string().c_str();
+                  if (! access (path_name, X_OK))
+                  {
+                    return entry.path().string();
+                  }
+              }
+          } catch (const std::filesystem::filesystem_error& e) {
+             continue;
+          }
+        }
+    }
+    return "";
+}
+
 int exitFromShell(const std::string& command) {
     std::string firstWord;
     std::stringstream ss(command);
@@ -44,34 +77,29 @@ int typeCommand(const std::string& command) {
     std::cout << word << " is a shell " << it->second << "\n";
     return 0;
     }
-    const char *name = "PATH";
-    const char *env_p = getenv(name);
-    if(env_p)
-    {
-        std::string pathEnv(env_p);
-        std::stringstream sspath(pathEnv);
-        std::string dir;
-        while (std::getline(sspath, dir, ':'))
-        {
-          try {
-              for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-                
-                  if(entry.path().string().substr(size(dir)+1) != word)continue;
-                  const char* path_name = entry.path().string().c_str();
-                  if (! access (path_name, X_OK))
-                  {
-                    std::cout<<word<<" is "<<entry.path().string()<<"\n";
-                    return 0;
-                  }
-              }
-          } catch (const std::filesystem::filesystem_error& e) {
-             continue;
-          }
-        }
+    std::string path = findExecutableInPath(word);
+    if(!path.empty()) {
+        std::cout << word << " is " << path << "\n";
+        return 0;
     }
 
     std::cout << word + ": not found\n";
     
+    return 0;
+}
+int  runExecutable(const std::string& command)
+{
+    std::string word;
+    std::stringstream ss(command);
+    ss >> word;
+    std::string path = findExecutableInPath(word);
+    if(path.empty()) {
+        return -1; // Executable not found
+    }
+    std::vector<char*> args;
+    args.push_back(const_cast<char*>(path.c_str()));
+    args.push_back(nullptr); // Null-terminate the arguments array
+    execv(path.c_str(), args.data());
     return 0;
 }
 
@@ -93,13 +121,11 @@ int echoCommand(const std::string& command) {
     }
 }
 int main() {
-  // Flush after every std::cout / std:cerr
-  std::cout << std::unitbuf;
-  std::cerr << std::unitbuf;
-   
-  // TODO: Uncomment the code below to pass the first stage
+
   while(1) // Infinite loop to simulate a shell prompt
   {
+    std::cout << std::unitbuf;
+    std::cerr << std::unitbuf;
     std::cout << "$ ";
     std::string command;
     std::getline(std::cin, command);
@@ -115,9 +141,11 @@ int main() {
     if(typeCode != -1) {
       continue;
     }
+    int runCode = runExecutable(command);
+    if(runCode != -1) {
+      continue;
+    }
 
     std::cout<<command<<": "<<"command not found"<<std::endl;
-    std::cout << std::unitbuf;
-    std::cerr << std::unitbuf;
   }
 }
