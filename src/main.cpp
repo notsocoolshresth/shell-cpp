@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <sstream>
+#include <map>
 
 int exitFromShell(const std::string& command) {
     std::string firstWord;
@@ -19,8 +20,31 @@ int exitFromShell(const std::string& command) {
       return -1; // Indicate that the command is not "exit"
     }
 }
+int typeCommand(const std::string& command) {
 
-int EchoCommand(const std::string& command) {
+    std::string word;
+    std::stringstream ss(command);
+    ss >> word;
+    if(word != "type") {
+        return -1; // Indicate that the command is not "type"
+    }
+    ss >> word;
+       
+    std::map<std::string, std::string> commands = {
+        {"echo", "builtin"},
+        {"exit", "builtin"},
+        {"type", "builtin"}
+    };
+    auto it = commands.find(word);
+    if(it != commands.end()) {
+        std::cout << word << " is a " << it->second << "\n";
+    } else {
+        std::cout << word + ": not found\n";
+    }
+    return 0;
+}
+
+int echoCommand(const std::string& command) {
     std::string firstWord;
     std::stringstream ss(command);
     ss >> firstWord; 
@@ -52,11 +76,15 @@ int main() {
     if(exitCode != -1) {
       return exitCode;
     }
-    int echoCode = EchoCommand(command);
+    int echoCode = echoCommand(command);
     if(echoCode != -1) {
       continue;
     }
-    
+    int typeCode = typeCommand(command);
+    if(typeCode != -1) {
+      continue;
+    }
+
     std::cout<<command<<": "<<"command not found"<<std::endl;
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
