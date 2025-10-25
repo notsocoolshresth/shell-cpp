@@ -118,6 +118,11 @@ int runExecutable(const std::string &command)
     args.push_back(const_cast<char *>(word.c_str()));
   }
   args.push_back(nullptr);
+  for(auto &arg : args)
+  {
+     std::cout << arg << "\n";
+  }s
+  std::cout<<"--------------------\n";
 
   pid_t pid = fork();
   if (pid < 0)
