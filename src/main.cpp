@@ -97,7 +97,7 @@ int  runExecutable(const std::string& command)
         return -1; // Executable not found
     }
     std::vector<char*> args;
-    while(!(ss>>word))
+    while((ss>>word))
     {
       args.push_back(const_cast<char*>(word.c_str()));
     }
