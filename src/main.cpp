@@ -106,22 +106,19 @@ int runExecutable(const std::string &command)
   ss >> word;
   std::vector<char *> args;
   args.push_back(const_cast<char *>(word.c_str()));
+  cout<<args[0]<<"\n";
 
   std::string path = findExecutableInPath(word);
   if (path == "")
   {
     return -1; // Executable not found
   }
-
   while ((ss >> word))
   {
     args.push_back(const_cast<char *>(word.c_str()));
   }
   args.push_back(nullptr);
-  for(auto &arg : args)
-  {
-     std::cout << arg << "\n";
-  }
+  cout<<args[0]<<"\n";
   std::cout<<"--------------------\n";
 
   pid_t pid = fork();
