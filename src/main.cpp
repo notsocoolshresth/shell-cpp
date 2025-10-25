@@ -6,7 +6,7 @@
 #include <vector>
 #include <unistd.h> 
 #include <filesystem>
-
+#include <sys/wait.h>
 std::string findExecutableInPath(const std::string& executableName) {
   /*
   Given an executable name, this function searches through the directories listed in path 
@@ -103,7 +103,21 @@ int  runExecutable(const std::string& command)
       args.push_back(const_cast<char*>(word.c_str()));
     }
     args.push_back(nullptr); // Null-terminate the arguments array
-    execv(path.c_str(), args.data());
+    pid_t pid = fork();
+    if (pid < 0) {
+        std::cerr << "Fork failed Couldnt run program\n";
+        return 0 ;
+    }
+    else if(pid==0)
+    {
+        execv(path.c_str(), args.data());
+    }
+    else if (pid > 0) {
+        // Parent process
+        int status;
+        waitpid(pid, &status, 0);
+        return 0;
+    }
     return 0;
 }
 
