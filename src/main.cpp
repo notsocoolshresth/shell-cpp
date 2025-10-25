@@ -101,46 +101,42 @@ int typeCommand(const std::string &command)
 }
 int runExecutable(const std::string &command)
 {
-  std::string word;
-  std::stringstream ss(command);
-  ss >> word;
-  std::vector<char *> args;
-  args.push_back(const_cast<char *>(word.c_str()));
-   std::cout<<args[0]<<" "+word+"\n";
-  std::cout<<"--------------------\n";
+    std::stringstream ss(command);
+    std::string word;
+    std::vector<std::string> argStrings; // store real string data
+    std::vector<char *> args;            // store C-style char* pointers
 
-  std::string path = findExecutableInPath(word);
-  if (path == "")
-  {
-    return -1; // Executable not found
-  }
-  while ((ss >> word))
-  {
-    args.push_back(const_cast<char *>(word.c_str()));
-  }
-  args.push_back(nullptr);
-  std::cout<<args[0]<<"\n";
- 
+    while (ss >> word) {
+        argStrings.push_back(word);
+    }
 
-  pid_t pid = fork();
-  if (pid < 0)
-  {
-    std::cerr << "Fork failed Couldnt run program\n";
-    return 0;
-  }
-  else if (pid == 0)
-  {
-    execv(path.c_str(), args.data());
-  }
-  else if (pid > 0)
-  {
-    // Parent process
-    int status;
-    waitpid(pid, &status, 0);
-    return 0;
-  }
-  return 0;
+    // now convert to char* pointers (after strings are fully stored)
+    for (auto &s : argStrings) {
+        args.push_back(const_cast<char *>(s.c_str()));
+    }
+    args.push_back(nullptr);
+
+    std::string path = findExecutableInPath(argStrings[0]);
+    if (path.empty()) {
+        std::cerr << "Executable not found: " << argStrings[0] << "\n";
+        return -1;
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        std::cerr << "Fork failed.\n";
+        return 0;
+    } else if (pid == 0) {
+        execv(path.c_str(), args.data());
+        perror("execv failed");
+        _exit(1); // important: exit if execv fails
+    } else {
+        int status;
+        waitpid(pid, &status, 0);
+        return WEXITSTATUS(status);
+    }
 }
+
 
 int echoCommand(const std::string &command)
 {
