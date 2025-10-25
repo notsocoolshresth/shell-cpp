@@ -37,7 +37,7 @@ int typeCommand(const std::string& command) {
     };
     auto it = commands.find(word);
     if(it != commands.end()) {
-        std::cout << word << " is a " << it->second << "\n";
+        std::cout << word << " is a shell" << it->second << "\n";
     } else {
         std::cout << word + ": not found\n";
     }
