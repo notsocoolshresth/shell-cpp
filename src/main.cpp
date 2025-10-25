@@ -2,17 +2,7 @@
 #include <string>
 #include <sstream>
 
-int main() {
-  // Flush after every std::cout / std:cerr
-  std::cout << std::unitbuf;
-  std::cerr << std::unitbuf;
-
-  // TODO: Uncomment the code below to pass the first stage
-  while(1) // Infinite loop to simulate a shell prompt
-  {
-    std::cout << "$ ";
-    std::string command;
-    std::getline(std::cin, command);
+int exitFromShell(const std::string& command) {
     std::string firstWord;
     std::stringstream ss(command);
     ss >> firstWord; 
@@ -24,6 +14,25 @@ int main() {
       else{
         return 0;
       }
+    }
+    else {
+      return -1; // Indicate that the command is not "exit"
+    }
+}
+int main() {
+  // Flush after every std::cout / std:cerr
+  std::cout << std::unitbuf;
+  std::cerr << std::unitbuf;
+
+  // TODO: Uncomment the code below to pass the first stage
+  while(1) // Infinite loop to simulate a shell prompt
+  {
+    std::cout << "$ ";
+    std::string command;
+    std::getline(std::cin, command);
+    int exitCode = exitFromShell(command);
+    if(exitCode != -1) {
+      return exitCode;
     }
     std::cout<<command<<": "<<"command not found"<<std::endl;
     std::cout << std::unitbuf;
