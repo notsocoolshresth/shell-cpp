@@ -92,12 +92,11 @@ int  runExecutable(const std::string& command)
     std::string word;
     std::stringstream ss(command);
     ss >> word;
-    //std::cout<<"Running "<<word<<"\n";
+
     std::string path = findExecutableInPath(word);
-    if(path.empty()) {
+    if(path == "") {
         return -1; // Executable not found
     }
-    std::cout<<"HERE";
     std::vector<char*> args;
     while(ss>>word)
     {
