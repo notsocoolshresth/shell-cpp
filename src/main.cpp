@@ -120,7 +120,6 @@ int runExecutable(const std::string &command)
 
     std::string path = findExecutableInPath(argStrings[0]);
     if (path.empty()) {
-        std::cerr << "Executable not found: " << argStrings[0] << "\n";
         return -1;
     }
 
