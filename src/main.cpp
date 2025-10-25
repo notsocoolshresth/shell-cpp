@@ -2,6 +2,10 @@
 #include <string>
 #include <sstream>
 #include <map>
+#include <stdlib.h>
+#include <vector>
+#include <unistd.h> 
+#include <filesystem>
 
 int exitFromShell(const std::string& command) {
     std::string firstWord;
@@ -35,6 +39,31 @@ int typeCommand(const std::string& command) {
         {"exit", "builtin"},
         {"type", "builtin"}
     };
+    const char *name = "PATH";
+    const char *env_p = getenv(name);
+    if(env_p)
+    {
+        std::string pathEnv(env_p);
+        std::stringstream sspath(pathEnv);
+        std::string dir;
+        while (std::getline(sspath, dir, ':'))
+        {
+          try {
+              for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+                
+                  if(entry.path().string().substr(size(dir)+1) != word)continue;
+                  const char* path_name = entry.path().string().c_str();
+                  if (! access (path_name, X_OK))
+                  {
+                    std::cout<<word<<" is "<<entry.path().string()<<"\n";
+                    return 0;
+                  }
+              }
+          } catch (const std::filesystem::filesystem_error& e) {
+             continue;
+          }
+        }
+    }
     auto it = commands.find(word);
     if(it != commands.end()) {
         std::cout << word << " is a shell " << it->second << "\n";
@@ -65,7 +94,7 @@ int main() {
   // Flush after every std::cout / std:cerr
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
-
+   
   // TODO: Uncomment the code below to pass the first stage
   while(1) // Infinite loop to simulate a shell prompt
   {
