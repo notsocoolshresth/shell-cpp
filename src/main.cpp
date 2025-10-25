@@ -39,6 +39,11 @@ int typeCommand(const std::string& command) {
         {"exit", "builtin"},
         {"type", "builtin"}
     };
+    auto it = commands.find(word);
+    if(it != commands.end()) {
+    std::cout << word << " is a shell " << it->second << "\n";
+    return 0;
+    }
     const char *name = "PATH";
     const char *env_p = getenv(name);
     if(env_p)
@@ -64,12 +69,9 @@ int typeCommand(const std::string& command) {
           }
         }
     }
-    auto it = commands.find(word);
-    if(it != commands.end()) {
-        std::cout << word << " is a shell " << it->second << "\n";
-    } else {
-        std::cout << word + ": not found\n";
-    }
+
+    std::cout << word + ": not found\n";
+    
     return 0;
 }
 
