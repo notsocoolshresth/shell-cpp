@@ -97,7 +97,7 @@ int  runExecutable(const std::string& command)
     if(path.empty()) {
         return -1; // Executable not found
     }
-    cout<<"HERE";
+    std::cout<<"HERE";
     std::vector<char*> args;
     while(ss>>word)
     {
