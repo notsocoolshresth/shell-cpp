@@ -121,7 +121,7 @@ int runExecutable(const std::string &command)
   for(auto &arg : args)
   {
      std::cout << arg << "\n";
-  }s
+  }
   std::cout<<"--------------------\n";
 
   pid_t pid = fork();
