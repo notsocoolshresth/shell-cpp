@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <sstream>
 
 int main() {
   // Flush after every std::cout / std:cerr
@@ -12,6 +13,18 @@ int main() {
     std::cout << "$ ";
     std::string command;
     std::getline(std::cin, command);
+    std::string firstWord;
+    std::stringstream ss(command);
+    ss >> firstWord; 
+    if(firstWord == "exit") {
+      ss>>firstWord;
+      if(firstWord=="0" || firstWord=="1"){
+        return std::stoi(firstWord);
+      }
+      else{
+        return 0;
+      }
+    }
     std::cout<<command<<": "<<"command not found"<<std::endl;
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
