@@ -27,10 +27,9 @@ std::string findExecutableInPath(const std::string& executableName) {
                 
                   if(entry.path().string().substr(size(dir)+1) != executableName)continue;
                   const char* path_name = entry.path().string().c_str();
-                  if (! access (path_name, X_OK))
-                  {
+                  
                     return entry.path().string();
-                  }
+                  
               }
           } catch (const std::filesystem::filesystem_error& e) {
              continue;
