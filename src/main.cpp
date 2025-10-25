@@ -105,6 +105,7 @@ int runExecutable(const std::string &command)
   std::stringstream ss(command);
   ss >> word;
   std::vector<char *> args;
+  args.push_back(const_cast<char *>(word.c_str()));
 
   std::string path = findExecutableInPath(word);
   if (path == "")
@@ -114,17 +115,9 @@ int runExecutable(const std::string &command)
 
   while ((ss >> word))
   {
-    std::cout << word << " ";
     args.push_back(const_cast<char *>(word.c_str()));
   }
-  std::cout << "\n";
-  args.push_back(nullptr); // Null-terminate the arguments array
-  std::cout << "Printing args for execv:\n";
-  for (size_t i = 0; i < args.size() - 1; i++)
-  {
-    std::cout << args[i] << " ";
-  }
-  std::cout << "\n";
+  args.push_back(nullptr);
 
   pid_t pid = fork();
   if (pid < 0)
