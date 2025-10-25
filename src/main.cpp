@@ -19,6 +19,24 @@ int exitFromShell(const std::string& command) {
       return -1; // Indicate that the command is not "exit"
     }
 }
+
+int EchoCommand(const std::string& command) {
+    std::string firstWord;
+    std::stringstream ss(command);
+    ss >> firstWord; 
+    if(firstWord == "echo") {
+      std::string toEcho;
+      while(ss>>firstWord)
+      {
+        std::cout<<firstWord<<" ";
+      } 
+      std::cout<<"\n";
+      return 0;
+    }
+    else {
+      return -1; // Indicate that the command is not "echo"
+    }
+}
 int main() {
   // Flush after every std::cout / std:cerr
   std::cout << std::unitbuf;
@@ -34,6 +52,11 @@ int main() {
     if(exitCode != -1) {
       return exitCode;
     }
+    int echoCode = EchoCommand(command);
+    if(echoCode != -1) {
+      continue;
+    }
+    
     std::cout<<command<<": "<<"command not found"<<std::endl;
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
