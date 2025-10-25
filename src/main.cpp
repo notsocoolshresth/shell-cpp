@@ -91,14 +91,14 @@ int  runExecutable(const std::string& command)
     std::string word;
     std::stringstream ss(command);
     ss >> word;
+    std::vector<char*> args;
 
     std::string path = findExecutableInPath(word);
+    args.push_back(const_cast<char*>(word.c_str()));
     if(path == "") {
         return -1; // Executable not found
     }
-    std::vector<char*> args;
-  
-    args.push_back(const_cast<char*>(word.c_str()));
+
     while((ss>>word))
     {
       args.push_back(const_cast<char*>(word.c_str()));
