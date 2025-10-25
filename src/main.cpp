@@ -28,12 +28,12 @@ std::string findExecutableInPath(const std::string &executableName)
         for (const auto &entry : std::filesystem::directory_iterator(dir))
         {
 
-          if (entry.path().string().substr(size(dir) + 1) != executableName)
+          if (entry.path().filename() != executableName)
             continue;
-          const char *path_name = entry.path().string().c_str();
-          if (access(path_name, X_OK) == 0)
+          std::filesystem::path filePath = std::filesystem::path(dir) / executableName;
+          if (std::filesystem::exists(filePath) && access(filePath.c_str(), X_OK) == 0)
           {
-             return entry.path().string();
+            return filePath.string();
           }
         }
       }
