@@ -7,10 +7,13 @@ int main() {
   std::cerr << std::unitbuf;
 
   // TODO: Uncomment the code below to pass the first stage
-  std::cout << "$ ";
-  std::string command;
-  std::getline(std::cin, command);
-  std::cout<<command<<": "<<"command not found"<<std::endl;
-  std::cout << std::unitbuf;
-  std::cerr << std::unitbuf;
+  while(1) // Infinite loop to simulate a shell prompt
+  {
+    std::cout << "$ ";
+    std::string command;
+    std::getline(std::cin, command);
+    std::cout<<command<<": "<<"command not found"<<std::endl;
+    std::cout << std::unitbuf;
+    std::cerr << std::unitbuf;
+  }
 }
