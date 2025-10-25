@@ -7,7 +7,7 @@
 #include <unistd.h> 
 #include <filesystem>
 
-string findExecutableInPath(const std::string& executableName) {
+std::string findExecutableInPath(const std::string& executableName) {
   /*
   Given an executable name, this function searches through the directories listed in path 
   environment variable and returns the full path of the executable if found and is executable.
