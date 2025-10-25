@@ -114,7 +114,7 @@ int runExecutable(const std::string &command)
 
   while ((ss >> word))
   {
-    cout << word << " ";
+    std::cout << word << " ";
     args.push_back(const_cast<char *>(word.c_str()));
   }
   std::cout << "\n";
