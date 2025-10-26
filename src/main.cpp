@@ -391,6 +391,10 @@ int main()
       else if (args[argSize - 2] == "2>" || args[argSize - 2] == "2>>")
       {
         redis_arg = STDERR_FILENO;
+        if(args[argSize - 2] == "2>>")
+        {
+          trunc = O_APPEND;
+        }
       }
     }
     if(redis_arg !=-1)
