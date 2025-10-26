@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <filesystem>
 #include <sys/wait.h>
+#include <limits.h> // For PATH_MAX
 std::string findExecutableInPath(const std::string &executableName)
 {
   /*
@@ -45,6 +46,7 @@ std::string findExecutableInPath(const std::string &executableName)
   }
   return "";
 }
+
 
 int exitFromShell(const std::string &command)
 {
