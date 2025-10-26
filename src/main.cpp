@@ -324,12 +324,7 @@ int main()
     std::cout << "$ " << std::flush; 
 
     std::string line;
-    if (!std::getline(std::cin, line))
-    {
-      // EOF or input error: exit shell
-      std::cout << "\n";
-      return 0;
-    }
+    std::getline(std::cin, line);
 
     if (line.empty())
       continue;
