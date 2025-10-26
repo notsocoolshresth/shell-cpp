@@ -101,15 +101,20 @@ int redis_stderr(std::string fl_nm)
     perror("open failed");
     return INT_MIN;
   }
-  int saved_stderr = dup(STDOUT_FILENO);
-  dup2(fd, STDOUT_FILENO);
+  int saved_stderr = dup(STDERR_FILENO);
+  dup2(fd, STDERR_FILENO);
   close(fd);
   return saved_stderr;
 }
-void redir_close(int saved_stdout)
+void redir_close_stdout(int saved_stdout)
 {
   dup2(saved_stdout, STDOUT_FILENO);
   close(saved_stdout);
+}
+void redis_close_stderr(int saved_stderr)
+{
+  dup2(saved_stderr, STDERR_FILENO);
+  close(saved_stderr);
 }
 
 
@@ -393,7 +398,7 @@ int main()
     if (saved_stdout != INT_MIN)
     {
       std::cout.flush();
-      redir_close(saved_stdout);
+      redir_close_stdout(saved_stdout);
       std::cout.flush();
     }
 
@@ -405,7 +410,7 @@ int main()
     if (saved_stderr != INT_MIN)
     {
       std::cerr.flush();
-      redir_close(saved_stderr);
+      redis_close_stderr(saved_stderr);
       std::cerr.flush();
     }
 
