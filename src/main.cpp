@@ -80,7 +80,7 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
     args.push_back(current);
 }
 
-int redir_start(std::string fl_nm)
+int redir_stdout(std::string fl_nm)
 {
   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
   if (fd == -1)
@@ -93,13 +93,28 @@ int redir_start(std::string fl_nm)
   close(fd);
   return saved_stdout;
 }
-void redir_end(int saved_stdout)
+int redis_stderr(std::string fl_nm)
+{
+  int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (fd == -1)
+  {
+    perror("open failed");
+    return INT_MIN;
+  }
+  int saved_stderr = dup(STDERR_FILENO);
+  dup2(fd, STDERR_FILENO);
+  close(fd);
+  return saved_stderr;
+}
+void redir_close(int saved_stdout)
 {
   dup2(saved_stdout, STDOUT_FILENO);
   close(saved_stdout);
 }
 
-std::string findExecutableInPath(const std::string &executableName)
+
+    std::string
+    findExecutableInPath(const std::string &executableName)
 {
   /*
   Given an executable name, this function searches through the directories
@@ -335,15 +350,26 @@ int main()
     parseArgs(line, args);
 
     int saved_stdout = INT_MIN;
+    int saved_stderr = INT_MIN;
     int argSize = args.size();
 
-  
-    if (argSize >= 2 && (args[argSize - 2] == ">" || args[argSize - 2] == "1>"))
+    if (argSize >= 2)
     {
-      std::cout.flush();
-      saved_stdout = redir_start(args[argSize - 1]);
-      args.pop_back();
-      args.pop_back();
+      if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>"))
+      {
+        std::cout.flush();
+        saved_stdout = redir_stdout(args[argSize - 1]);
+        args.pop_back();
+        args.pop_back();
+      }
+      else if (args[argSize - 2] == "2>" )
+      {
+        std::cout.flush();
+        saved_stderr = redis_stderr(args[argSize - 1]);
+        args.pop_back();
+        args.pop_back();
+      }
+
     }
 
     if (args.empty())
@@ -367,7 +393,7 @@ int main()
     if (saved_stdout != INT_MIN)
     {
       std::cout.flush();
-      redir_end(saved_stdout);
+      redir_close(saved_stdout);
       std::cout.flush();
     }
 
@@ -376,8 +402,13 @@ int main()
     {
       std::cout << args[0] << ": command not found\n";
     }
+    if (saved_stderr != INT_MIN)
+    {
+      std::cerr.flush();
+      redir_close(saved_stderr);
+      std::cerr.flush();
+    }
 
-    
     if (code >= 0 && args[0] == "exit")
     {
       return code;
