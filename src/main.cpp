@@ -317,8 +317,7 @@ int runExecutable(const std::vector<std::string> &args)
 
 int main()
 {
-    setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0);
+
   while (1)
   {
     std::cout << std::unitbuf;
