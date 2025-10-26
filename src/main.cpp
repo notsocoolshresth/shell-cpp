@@ -350,7 +350,7 @@ int main()
     if (args.empty())
       continue;
 
-    // --- Run builtins/external commands ---
+
     int code = -1;
 
     code = cdCommand(args);
