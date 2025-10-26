@@ -321,10 +321,11 @@ int main()
   {
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
-    std::cout << "$ " << std::flush; 
+    std::cout << "$ " << std::flush;
 
     std::string line;
-    std::getline(std::cin, line);
+    if (!std::getline(std::cin, line))
+      break;
 
     if (line.empty())
       continue;
@@ -335,8 +336,10 @@ int main()
     int saved_stdout = INT_MIN;
     int argSize = args.size();
 
+  
     if (argSize >= 2 && args[argSize - 2] == ">")
     {
+      std::cout.flush();
       saved_stdout = redir_start(args[argSize - 1]);
       args.pop_back();
       args.pop_back();
@@ -344,7 +347,6 @@ int main()
 
     if (args.empty())
       continue;
-
 
     int code = -1;
 
@@ -360,10 +362,12 @@ int main()
     if (code == -1)
       code = runExecutable(args);
 
-    // --- Restore redirection if active ---
+    // --- Restore redirection ---
     if (saved_stdout != INT_MIN)
     {
+      std::cout.flush();
       redir_end(saved_stdout);
+      std::cout.flush();
     }
 
     // --- Handle "not found" case ---
@@ -372,6 +376,7 @@ int main()
       std::cout << args[0] << ": command not found\n";
     }
 
+    
     if (code >= 0 && args[0] == "exit")
     {
       return code;
