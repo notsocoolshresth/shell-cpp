@@ -93,6 +93,28 @@ int pwdCommand(const std::string &command)
   //   return -1;
   // }
 }
+
+int cdCommand(const std::string &command)
+{
+  std::string word;
+  std::stringstream ss(command);
+  ss >> word;
+  if(word != "cd")
+  {
+    return -1; // Indicate that the command is not "cd"
+  }
+  ss >> word;
+  try
+  {
+    std::filesystem::current_path(word); //setting path
+  }
+  catch(const std::exception& e)
+  {
+    
+  }
+  return 0;
+  
+}
 int typeCommand(const std::string &command)
 {
 
@@ -202,6 +224,11 @@ int main()
     std::cout << "$ ";
     std::string command;
     std::getline(std::cin, command);
+    int cdCode = cdCommand(command);
+    if (cdCode != -1)
+    {
+      continue;
+    }
     int pwdCode = pwdCommand(command);
     if (pwdCode != -1)
     {
@@ -227,6 +254,7 @@ int main()
     {
       continue;
     }
+    
 
     std::cout << command << ": " << "command not found" << std::endl;
   }
