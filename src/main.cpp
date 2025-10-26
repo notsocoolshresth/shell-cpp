@@ -265,10 +265,7 @@ int main() {
 
     std::vector<std::string> args;
     parseArgs(line, args);
-    for(auto &i:args)
-    {
-      std::cout<<i<<"\n";
-    }
+
     if (args.empty()) continue;
 
     // Builtins
@@ -281,8 +278,8 @@ int main() {
     code = exitFromShell(args);
     if (code != -1) return code;
 
-    // code = echoCommand(args);
-    // if (code != -1) continue;
+    code = echoCommand(args);
+    if (code != -1) continue;
 
     code = typeCommand(args);
     if (code != -1) continue;
