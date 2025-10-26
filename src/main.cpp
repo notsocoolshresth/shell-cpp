@@ -1,86 +1,106 @@
 #include <filesystem>
 #include <iostream>
-#include <limits.h>  // For PATH_MAX
+#include <limits.h> // For PATH_MAX
 #include <map>
 #include <stdlib.h>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
+#include <fcntl.h>
 
 // Parses a shell-like command string into args with support for
 // single/double quotes and backslash escaping.
 void parseArgs(const std::string &command, std::vector<std::string> &args)
 {
-    args.clear();
-    std::string current;
-    bool in_single = false;
-    bool in_double = false;
-    bool escaped = false;
+  args.clear();
+  std::string current;
+  bool in_single = false;
+  bool in_double = false;
+  bool escaped = false;
 
-    for (size_t i = 0; i < command.size(); ++i)
+  for (size_t i = 0; i < command.size(); ++i)
+  {
+    char c = command[i];
+
+    if (escaped)
     {
-        char c = command[i];
-
-        if (escaped)
-        {
-            // Handle backslash contextually
-            if (in_single)
-            {
-                // In single quotes, backslash is literal
-                current += '\\';
-                current += c;
-            }
-            else if (in_double)
-            {
-                // In double quotes, only certain chars are escaped
-                if (c == '"' || c == '\\' || c == '$' || c == '`')
-                    current += c;
-                else
-                {
-                    current += '\\';
-                    current += c;
-                }
-            }
-            else
-            {
-                // Outside quotes: backslash escapes the next char
-                current += c;
-            }
-            escaped = false;
-        }
-        else if (c == '\\')
-        {
-            escaped = true;
-        }
-        else if (c == '\'' && !in_double)
-        {
-            in_single = !in_single;
-        }
-        else if (c == '"' && !in_single)
-        {
-            in_double = !in_double;
-        }
-        else if (std::isspace(static_cast<unsigned char>(c)) && !in_single && !in_double)
-        {
-            if (!current.empty())
-            {
-                args.push_back(current);
-                current.clear();
-            }
-        }
+      // Handle backslash contextually
+      if (in_single)
+      {
+        // In single quotes, backslash is literal
+        current += '\\';
+        current += c;
+      }
+      else if (in_double)
+      {
+        // In double quotes, only certain chars are escaped
+        if (c == '"' || c == '\\' || c == '$' || c == '`')
+          current += c;
         else
         {
-            current += c;
+          current += '\\';
+          current += c;
         }
+      }
+      else
+      {
+        // Outside quotes: backslash escapes the next char
+        current += c;
+      }
+      escaped = false;
     }
-
-    if (!current.empty())
+    else if (c == '\\')
+    {
+      escaped = true;
+    }
+    else if (c == '\'' && !in_double)
+    {
+      in_single = !in_single;
+    }
+    else if (c == '"' && !in_single)
+    {
+      in_double = !in_double;
+    }
+    else if (std::isspace(static_cast<unsigned char>(c)) && !in_single && !in_double)
+    {
+      if (!current.empty())
+      {
         args.push_back(current);
+        current.clear();
+      }
+    }
+    else
+    {
+      current += c;
+    }
+  }
+
+  if (!current.empty())
+    args.push_back(current);
 }
 
+int redir_start(std::string fl_nm)
+{
+  int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (fd == -1)
+  {
+    perror("open failed");
+    return INT_MIN;
+  }
+  int saved_stdout = dup(STDOUT_FILENO);
+  dup2(fd, STDOUT_FILENO);
+  close(fd);
+  return saved_stdout;
+}
+void redir_end(int saved_stdout)
+{
+  dup2(saved_stdout, STDOUT_FILENO);
+  close(saved_stdout);
+}
 
-std::string findExecutableInPath(const std::string &executableName) {
+std::string findExecutableInPath(const std::string &executableName)
+{
   /*
   Given an executable name, this function searches through the directories
   listed in PATH environment variable and returns the full path of the
@@ -88,102 +108,138 @@ std::string findExecutableInPath(const std::string &executableName) {
   */
 
   // If name has a slash, treat it as a path and check executability directly.
-  if (executableName.find('/') != std::string::npos) {
+  if (executableName.find('/') != std::string::npos)
+  {
     std::filesystem::path fp(executableName);
     if (std::filesystem::exists(fp) &&
-        access(fp.c_str(), X_OK) == 0) {
+        access(fp.c_str(), X_OK) == 0)
+    {
       return fp.string();
     }
     return "";
   }
 
   const char *env_p = getenv("PATH");
-  if (!env_p) return "";
+  if (!env_p)
+    return "";
 
   std::string pathEnv(env_p);
   std::stringstream sspath(pathEnv);
   std::string dir;
-  while (std::getline(sspath, dir, ':')) {
-    if (dir.empty()) continue;
-    try {
-      for (const auto &entry : std::filesystem::directory_iterator(dir)) {
-        if (entry.path().filename() != executableName) continue;
+  while (std::getline(sspath, dir, ':'))
+  {
+    if (dir.empty())
+      continue;
+    try
+    {
+      for (const auto &entry : std::filesystem::directory_iterator(dir))
+      {
+        if (entry.path().filename() != executableName)
+          continue;
         std::filesystem::path filePath =
             std::filesystem::path(dir) / executableName;
         if (std::filesystem::exists(filePath) &&
-            access(filePath.c_str(), X_OK) == 0) {
+            access(filePath.c_str(), X_OK) == 0)
+        {
           return filePath.string();
         }
       }
-    } catch (const std::filesystem::filesystem_error &) {
+    }
+    catch (const std::filesystem::filesystem_error &)
+    {
       continue;
     }
   }
   return "";
 }
 
-int exitFromShell(const std::vector<std::string> &args) {
-  if (args.empty() || args[0] != "exit") return -1;
+int exitFromShell(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "exit")
+    return -1;
 
-  if (args.size() >= 2) {
-    if (args[1] == "0" || args[1] == "1") {
+  if (args.size() >= 2)
+  {
+    if (args[1] == "0" || args[1] == "1")
+    {
       return std::stoi(args[1]);
-    } else {
+    }
+    else
+    {
       return 0;
     }
   }
   return 0;
 }
 
-int pwdCommand(const std::vector<std::string> &args) {
-  if (args.empty() || args[0] != "pwd") return -1;
+int pwdCommand(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "pwd")
+    return -1;
 
   auto path = std::filesystem::current_path();
   std::cout << path.string() << std::endl;
   return 0;
 }
 
-int cdCommand(const std::vector<std::string> &args) {
-  if (args.empty() || args[0] != "cd") return -1;
+int cdCommand(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "cd")
+    return -1;
 
   std::string target;
-  if (args.size() == 1) {
+  if (args.size() == 1)
+  {
     const char *home = getenv("HOME");
-    if (home) target = std::string(home);
-  } else {
+    if (home)
+      target = std::string(home);
+  }
+  else
+  {
     target = args[1] == "~" ? std::string(getenv("HOME") ? getenv("HOME") : "")
                             : args[1];
   }
 
-  if (target.empty()) {
+  if (target.empty())
+  {
     std::cerr << "cd: HOME not set\n";
     return 0;
   }
 
-  try {
+  try
+  {
     std::filesystem::current_path(target);
-  } catch (const std::exception &) {
+  }
+  catch (const std::exception &)
+  {
     std::cerr << "cd: " << target << ": No such file or directory\n";
   }
   return 0;
 }
 
-int echoCommand(const std::vector<std::string> &args) {
-  if (args.empty() || args[0] != "echo") return -1;
+int echoCommand(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "echo")
+    return -1;
 
   // Everything after "echo" is printed as-is (already parsed by parseArgs).
-  for (size_t i = 1; i < args.size(); ++i) {
-    if (i > 1) std::cout << " ";
+  for (size_t i = 1; i < args.size(); ++i)
+  {
+    if (i > 1)
+      std::cout << " ";
     std::cout << args[i];
   }
   std::cout << "\n";
   return 0;
 }
 
-int typeCommand(const std::vector<std::string> &args) {
-  if (args.empty() || args[0] != "type") return -1;
+int typeCommand(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "type")
+    return -1;
 
-  if (args.size() < 2) {
+  if (args.size() < 2)
+  {
     std::cerr << "type: missing operand\n";
     return 0;
   }
@@ -191,18 +247,18 @@ int typeCommand(const std::vector<std::string> &args) {
   const std::string &word = args[1];
 
   std::map<std::string, std::string> builtins = {
-      {"echo", "builtin"}, {"exit", "builtin"},
-      {"type", "builtin"}, {"pwd", "builtin"},
-      {"cd", "builtin"}};
+      {"echo", "builtin"}, {"exit", "builtin"}, {"type", "builtin"}, {"pwd", "builtin"}, {"cd", "builtin"}};
 
   auto it = builtins.find(word);
-  if (it != builtins.end()) {
+  if (it != builtins.end())
+  {
     std::cout << word << " is a shell " << it->second << "\n";
     return 0;
   }
 
   std::string path = findExecutableInPath(word);
-  if (!path.empty()) {
+  if (!path.empty())
+  {
     std::cout << word << " is " << path << "\n";
     return 0;
   }
@@ -211,83 +267,120 @@ int typeCommand(const std::vector<std::string> &args) {
   return 0;
 }
 
-int runExecutable(const std::vector<std::string> &args) {
-  if (args.empty()) return -1;
+int runExecutable(const std::vector<std::string> &args)
+{
+  if (args.empty())
+    return -1;
 
   std::string path = findExecutableInPath(args[0]);
-  if (path.empty()) {
-    return -1;  // not found; let caller print "command not found"
+  if (path.empty())
+  {
+    return -1; // not found; let caller print "command not found"
   }
 
   // Build argv array
   std::vector<char *> argv;
   argv.reserve(args.size() + 1);
-  for (const auto &s : args) {
+  for (const auto &s : args)
+  {
     argv.push_back(const_cast<char *>(s.c_str()));
   }
   argv.push_back(nullptr);
 
   pid_t pid = fork();
-  if (pid < 0) {
+  if (pid < 0)
+  {
     std::cerr << "Fork failed.\n";
     return 0;
-  } else if (pid == 0) {
+  }
+  else if (pid == 0)
+  {
     execv(path.c_str(), argv.data());
     perror("execv failed");
     _exit(1);
-  } else {
+  }
+  else
+  {
     int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
+    if (waitpid(pid, &status, 0) < 0)
+    {
       perror("waitpid failed");
       return 0;
     }
-    if (WIFEXITED(status)) {
+    if (WIFEXITED(status))
+    {
       return WEXITSTATUS(status);
     }
     return 0;
   }
 }
 
-int main() {
-  while (1) {
+int main()
+{
+  while (1)
+  {
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
     std::cout << "$ ";
 
     std::string line;
-    if (!std::getline(std::cin, line)) {
+    if (!std::getline(std::cin, line))
+    {
       // EOF or input error: exit shell
       std::cout << "\n";
       return 0;
     }
 
-    if (line.empty()) continue;
+    if (line.empty())
+      continue;
 
     std::vector<std::string> args;
     parseArgs(line, args);
 
-    if (args.empty()) continue;
+    int saved_stdout = INT_MIN;
+    int argSize = args.size();
 
-    // Builtins
-    int code = cdCommand(args);
-    if (code != -1) continue;
+    if (argSize >= 2 && args[argSize - 2] == ">")
+    {
+      saved_stdout = redir_start(args[argSize - 1]);
+      args.pop_back();
+      args.pop_back();
+    }
 
-    code = pwdCommand(args);
-    if (code != -1) continue;
+    if (args.empty())
+      continue;
 
-    code = exitFromShell(args);
-    if (code != -1) return code;
+    // --- Run builtins/external commands ---
+    int code = -1;
 
-    code = echoCommand(args);
-    if (code != -1) continue;
+    code = cdCommand(args);
+    if (code == -1)
+      code = pwdCommand(args);
+    if (code == -1)
+      code = exitFromShell(args);
+    if (code == -1)
+      code = echoCommand(args);
+    if (code == -1)
+      code = typeCommand(args);
+    if (code == -1)
+      code = runExecutable(args);
 
-    code = typeCommand(args);
-    if (code != -1) continue;
+    // --- Restore redirection if active ---
+    if (saved_stdout != INT_MIN)
+    {
+      redir_end(saved_stdout);
+    }
 
-    // External command
-    code = runExecutable(args);
-    if (code != -1) continue;
+    // --- Handle "not found" case ---
+    if (code == -1)
+    {
+      std::cout << args[0] << ": command not found\n";
+    }
 
-    std::cout << args[0] << ": command not found" << std::endl;
+    if (code >= 0 && args[0] == "exit")
+    {
+      return code;
+    }
   }
+  return 0;
 }
