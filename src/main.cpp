@@ -110,7 +110,7 @@ int cdCommand(const std::string &command)
   }
   catch(const std::exception& e)
   {
-    
+    std::cerr<< "cd: "+word+": No such file or directory\n";
   }
   return 0;
   
