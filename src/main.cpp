@@ -101,8 +101,8 @@ int redis_stderr(std::string fl_nm)
     perror("open failed");
     return INT_MIN;
   }
-  int saved_stderr = dup(STDERR_FILENO);
-  dup2(fd, STDERR_FILENO);
+  int saved_stderr = dup(STDOUT_FILENO);
+  dup2(fd, STDOUT_FILENO);
   close(fd);
   return saved_stderr;
 }
