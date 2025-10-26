@@ -339,7 +339,7 @@ int main()
     int argSize = args.size();
 
   
-    if (argSize >= 2 && args[argSize - 2] == ">")
+    if (argSize >= 2 && (args[argSize - 2] == ">" || args[argSize - 2] == "1>"))
     {
       std::cout.flush();
       saved_stdout = redir_start(args[argSize - 1]);
