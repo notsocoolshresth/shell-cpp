@@ -104,9 +104,17 @@ int cdCommand(const std::string &command)
     return -1; // Indicate that the command is not "cd"
   }
   ss >> word;
+  if(word=="~")
+  {
+    const char *env_p = getenv("HOME");
+    word = std::string(env_p);
+  }
   try
   {
     std::filesystem::current_path(word); //setting path
+    /*
+    filesystem handles both relative and absolute paths
+    */
   }
   catch(const std::exception& e)
   {
