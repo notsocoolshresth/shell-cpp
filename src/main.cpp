@@ -80,7 +80,34 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
     args.push_back(current);
 }
 
-int redir_stdout(std::string fl_nm)
+// int redir_stdout(std::string fl_nm)
+// {
+//   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+//   if (fd == -1)
+//   {
+//     perror("open failed");
+//     return INT_MIN;
+//   }
+//   int saved_stdout = dup(STDOUT_FILENO);
+//   dup2(fd, STDOUT_FILENO);
+//   close(fd);
+//   return saved_stdout;
+// }
+// int redis_stderr(std::string fl_nm)
+// {
+//   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+//   if (fd == -1)
+//   {
+//     perror("open failed");
+//     return INT_MIN;
+//   }
+//   int saved_stderr = dup(STDERR_FILENO);
+//   dup2(fd, STDERR_FILENO);
+//   close(fd);
+//   return saved_stderr;
+// }
+
+int redis_handler(int redis_arg,std::string &fl_nm)
 {
   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
   if (fd == -1)
@@ -88,34 +115,26 @@ int redir_stdout(std::string fl_nm)
     perror("open failed");
     return INT_MIN;
   }
-  int saved_stdout = dup(STDOUT_FILENO);
-  dup2(fd, STDOUT_FILENO);
+  int saved_fd = dup(redis_arg);
+  dup2(fd, redis_arg);
   close(fd);
-  return saved_stdout;
+  return saved_fd;
 }
-int redis_stderr(std::string fl_nm)
+void redis_end(int redis_arg,int saved_fd)
 {
-  int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-  if (fd == -1)
-  {
-    perror("open failed");
-    return INT_MIN;
-  }
-  int saved_stderr = dup(STDERR_FILENO);
-  dup2(fd, STDERR_FILENO);
-  close(fd);
-  return saved_stderr;
+  dup2(saved_fd, redis_arg);
+  close(saved_fd);
 }
-void redir_close_stdout(int saved_stdout)
-{
-  dup2(saved_stdout, STDOUT_FILENO);
-  close(saved_stdout);
-}
-void redis_close_stderr(int saved_stderr)
-{
-  dup2(saved_stderr, STDERR_FILENO);
-  close(saved_stderr);
-}
+// void redir_close_stdout(int saved_stdout)
+// {
+//   dup2(saved_stdout, STDOUT_FILENO);
+//   close(saved_stdout);
+// }
+// void redis_close_stderr(int saved_stderr)
+// {
+//   dup2(saved_stderr, STDERR_FILENO);
+//   close(saved_stderr);
+// }
 
 
     std::string
@@ -354,28 +373,30 @@ int main()
     std::vector<std::string> args;
     parseArgs(line, args);
 
-    int saved_stdout = INT_MIN;
-    int saved_stderr = INT_MIN;
+    int redis_arg = -1;
     int argSize = args.size();
+    int saved_fd = INT_MIN;
 
     if (argSize >= 2)
     {
       if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>"))
       {
-        std::cout.flush();
-        saved_stdout = redir_stdout(args[argSize - 1]);
-        args.pop_back();
-        args.pop_back();
+        redis_arg = STDOUT_FILENO;
       }
       else if (args[argSize - 2] == "2>" )
       {
-        std::cout.flush();
-        saved_stderr = redis_stderr(args[argSize - 1]);
-        args.pop_back();
-        args.pop_back();
-      }
+        redis_arg = STDERR_FILENO;
 
+      }
     }
+    if(redis_arg !=-1)
+    {
+      
+      saved_fd = redis_handler(redis_arg,args[argSize - 1]);
+      args.pop_back();
+      args.pop_back();
+    }
+
 
     if (args.empty())
       continue;
@@ -395,23 +416,23 @@ int main()
       code = runExecutable(args);
 
     // --- Restore redirection ---
-    if (saved_stdout != INT_MIN)
-    {
-      std::cout.flush();
-      redir_close_stdout(saved_stdout);
-      std::cout.flush();
-    }
+    // if (saved_stdout != INT_MIN)
+    // {
+    //   std::cout.flush();
+    //   redir_close_stdout(saved_stdout);
+    //   std::cout.flush();
+    // }
 
     // --- Handle "not found" case ---
     if (code == -1)
     {
       std::cout << args[0] << ": command not found\n";
     }
-    if (saved_stderr != INT_MIN)
+    if(redis_arg!=-1)
     {
-      std::cerr.flush();
-      redis_close_stderr(saved_stderr);
-      std::cerr.flush();
+      std::cout.flush();
+      redis_end(redis_arg,saved_fd);
+      std::cout.flush();
     }
 
     if (code >= 0 && args[0] == "exit")
