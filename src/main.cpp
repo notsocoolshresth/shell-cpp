@@ -77,17 +77,21 @@ int pwdCommand(const std::string &command)
   {
     return -1; // Indicate that the command is not "pwd"
   }
-  char cwd[PATH_MAX];
-  if (getcwd(cwd, sizeof(cwd)) != nullptr)
-  {
-    std::cout << cwd << std::endl;
-    return 0;
-  }
-  else
-  {
-   // perror("getcwd() error");
-    return -1;
-  }
+  auto path = std::filesystem::current_path(); //getting path
+  std::cout << path.string() << std::endl;
+  return 0;
+  // char cwd[PATH_MAX];
+  // if (getcwd(cwd, sizeof(cwd)) != nullptr)
+  // {
+
+  //   std::cout << cwd << std::endl;
+  //   return 0;
+  // }
+  // else
+  // {
+  //  // perror("getcwd() error");
+  //   return -1;
+  // }
 }
 int typeCommand(const std::string &command)
 {
