@@ -107,9 +107,9 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
 //   return saved_stderr;
 // }
 
-int redis_handler(int redis_arg,std::string &fl_nm)
+int redis_handler(int redis_arg,std::string &fl_nm,int trunc= O_TRUNC)
 {
-  int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | trunc, 0644);
   if (fd == -1)
   {
     perror("open failed");
@@ -376,23 +376,27 @@ int main()
     int redis_arg = -1;
     int argSize = args.size();
     int saved_fd = INT_MIN;
+    int trunc = O_TRUNC;
 
     if (argSize >= 2)
     {
-      if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>"))
+      if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>" || args[argSize - 2] == ">>" || args[argSize - 2] == "1>>"))
       {
         redis_arg = STDOUT_FILENO;
+        if(args[argSize - 2] == ">>" || args[argSize - 2] == "1>>")
+        {
+          trunc = O_APPEND;
+        }
       }
-      else if (args[argSize - 2] == "2>" )
+      else if (args[argSize - 2] == "2>" || args[argSize - 2] == "2>>")
       {
         redis_arg = STDERR_FILENO;
-
       }
     }
     if(redis_arg !=-1)
     {
       
-      saved_fd = redis_handler(redis_arg,args[argSize - 1]);
+      saved_fd = redis_handler(redis_arg,args[argSize - 1],trunc);
       args.pop_back();
       args.pop_back();
     }
@@ -414,16 +418,6 @@ int main()
       code = typeCommand(args);
     if (code == -1)
       code = runExecutable(args);
-
-    // --- Restore redirection ---
-    // if (saved_stdout != INT_MIN)
-    // {
-    //   std::cout.flush();
-    //   redir_close_stdout(saved_stdout);
-    //   std::cout.flush();
-    // }
-
-    // --- Handle "not found" case ---
     if (code == -1)
     {
       std::cout << args[0] << ": command not found\n";
