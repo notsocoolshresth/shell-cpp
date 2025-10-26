@@ -70,6 +70,25 @@ int exitFromShell(const std::string &command)
     return -1; // Indicate that the command is not "exit"
   }
 }
+
+int pwdCommand(const std::string &command)
+{
+  if(command != "pwd")
+  {
+    return -1; // Indicate that the command is not "pwd"
+  }
+  char cwd[PATH_MAX];
+  if (getcwd(cwd, sizeof(cwd)) != nullptr)
+  {
+    std::cout << cwd << std::endl;
+    return 0;
+  }
+  else
+  {
+   // perror("getcwd() error");
+    return -1;
+  }
+}
 int typeCommand(const std::string &command)
 {
 
@@ -85,7 +104,8 @@ int typeCommand(const std::string &command)
   std::map<std::string, std::string> commands = {
       {"echo", "builtin"},
       {"exit", "builtin"},
-      {"type", "builtin"}};
+      {"type", "builtin"},
+      {"pwd", "builtin"}};
   auto it = commands.find(word);
   if (it != commands.end())
   {
@@ -178,6 +198,11 @@ int main()
     std::cout << "$ ";
     std::string command;
     std::getline(std::cin, command);
+    int pwdCode = pwdCommand(command);
+    if (pwdCode != -1)
+    {
+      continue;
+    }
     int exitCode = exitFromShell(command);
     if (exitCode != -1)
     {
