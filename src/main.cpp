@@ -10,37 +10,75 @@
 
 // Parses a shell-like command string into args with support for
 // single/double quotes and backslash escaping.
-void parseArgs(const std::string &command, std::vector<std::string> &args) {
-  args.clear();
+void parseArgs(const std::string &command, std::vector<std::string> &args)
+{
+    args.clear();
+    std::string current;
+    bool in_single = false;
+    bool in_double = false;
+    bool escaped = false;
 
-  std::string current;
-  bool in_single = false;
-  bool in_double = false;
-  bool escaped = false;
+    for (size_t i = 0; i < command.size(); ++i)
+    {
+        char c = command[i];
 
-  for (char c : command) {
-    if (escaped) {
-      current += c;
-      escaped = false;
-    } else if (c == '\\' && !in_single) {
-      escaped = true;
-    } else if (c == '\'' && !in_double) {
-      in_single = !in_single;
-    } else if (c == '"' && !in_single) {
-      in_double = !in_double;
-    } else if (std::isspace(static_cast<unsigned char>(c)) && !in_single &&
-               !in_double) {
-      if (!current.empty()) {
-        args.push_back(current);
-        current.clear();
-      }
-    } else {
-      current += c;
+        if (escaped)
+        {
+            // Handle backslash contextually
+            if (in_single)
+            {
+                // In single quotes, backslash is literal
+                current += '\\';
+                current += c;
+            }
+            else if (in_double)
+            {
+                // In double quotes, only certain chars are escaped
+                if (c == '"' || c == '\\' || c == '$' || c == '`')
+                    current += c;
+                else
+                {
+                    current += '\\';
+                    current += c;
+                }
+            }
+            else
+            {
+                // Outside quotes: backslash escapes the next char
+                current += c;
+            }
+            escaped = false;
+        }
+        else if (c == '\\')
+        {
+            escaped = true;
+        }
+        else if (c == '\'' && !in_double)
+        {
+            in_single = !in_single;
+        }
+        else if (c == '"' && !in_single)
+        {
+            in_double = !in_double;
+        }
+        else if (std::isspace(static_cast<unsigned char>(c)) && !in_single && !in_double)
+        {
+            if (!current.empty())
+            {
+                args.push_back(current);
+                current.clear();
+            }
+        }
+        else
+        {
+            current += c;
+        }
     }
-  }
 
-  if (!current.empty()) args.push_back(current);
+    if (!current.empty())
+        args.push_back(current);
 }
+
 
 std::string findExecutableInPath(const std::string &executableName) {
   /*
@@ -227,6 +265,10 @@ int main() {
 
     std::vector<std::string> args;
     parseArgs(line, args);
+    for(auto &i:args)
+    {
+      std::cout<<i<<"\n";
+    }
     if (args.empty()) continue;
 
     // Builtins
