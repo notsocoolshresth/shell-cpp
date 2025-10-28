@@ -40,7 +40,9 @@
         "stdexcept": "cpp",
         "streambuf": "cpp",
         "typeinfo": "cpp",
-        "map": "cpp"
+        "map": "cpp",
+        "stdio.h": "c",
+        "cstring": "cpp"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

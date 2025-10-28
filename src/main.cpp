@@ -1,6 +1,6 @@
 #include <filesystem>
 #include <iostream>
-#include <limits.h> // For PATH_MAX
+#include <limits.h>
 #include <map>
 #include <stdlib.h>
 #include <string>
@@ -8,9 +8,114 @@
 #include <unistd.h>
 #include <vector>
 #include <fcntl.h>
+#include <functional>
+#include <sstream> // ✅ CHANGE: needed for std::stringstream
+#include <readline/readline.h>
+#include <readline/history.h>
 
-// Parses a shell-like command string into args with support for
-// single/double quotes and backslash escaping.
+// ---------------------------------------------
+// Builtins Map
+// ---------------------------------------------
+std::map<std::string, std::string> builtins = {
+    {"echo", "builtin"}, {"exit", "builtin"}, {"type", "builtin"}, {"pwd", "builtin"}, {"cd", "builtin"}};
+
+// ---------------------------------------------
+// Trie Implementation
+// ---------------------------------------------
+struct trie
+{
+  bool isEnd;
+  std::map<char, trie *> children;
+  trie() : isEnd(false) {}
+};
+
+class Trie
+{
+private:
+  trie *root;
+
+public:
+  Trie() { root = new trie(); } // ✅ CHANGE: define constructor (was missing)
+
+  void insert(const std::string &word)
+  {
+    trie *node = root;
+    for (char c : word)
+    {
+      if (node->children.find(c) == node->children.end())
+      {
+        node->children[c] = new trie();
+      }
+      node = node->children[c];
+    }
+    node->isEnd = true;
+  }
+
+  std::vector<std::string> autoCompleteAll(const std::string &prefix)
+  {
+    trie *node = root;
+    for (char c : prefix)
+    {
+      if (node->children.find(c) == node->children.end())
+        return {};
+      node = node->children[c];
+    }
+    std::vector<std::string> results;
+    std::function<void(trie *, std::string)> dfs = [&](trie *n, std::string s)
+    {
+      if (n->isEnd)
+        results.push_back(s);
+      for (auto &p : n->children)
+        dfs(p.second, s + p.first);
+    };
+    dfs(node, prefix);
+    return results;
+  }
+
+  ~Trie()
+  {
+    std::function<void(trie *)> deleteNodes = [&](trie *node)
+    {
+      for (auto &pair : node->children)
+        deleteNodes(pair.second);
+      delete node;
+    };
+    deleteNodes(root);
+  }
+};
+
+// ---------------------------------------------
+// Global Trie and Readline Completion Functions
+// ---------------------------------------------
+Trie t; // ✅ CHANGE: properly constructs Trie now
+
+char *trie_generator(const char *text, int state)
+{
+  static std::vector<std::string> matches;
+  static size_t index;
+
+  if (state == 0)
+  { // first call
+    matches = t.autoCompleteAll(text);
+    index = 0;
+  }
+
+  if (index < matches.size())
+  {
+    return strdup(matches[index++].c_str());
+  }
+  return nullptr;
+}
+
+char **trie_completion(const char *text, int start, int end)
+{
+  rl_attempted_completion_over = 1;
+  return rl_completion_matches(text, trie_generator);
+}
+
+// ---------------------------------------------
+// Argument Parser
+// ---------------------------------------------
 void parseArgs(const std::string &command, std::vector<std::string> &args)
 {
   args.clear();
@@ -25,16 +130,13 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
 
     if (escaped)
     {
-      // Handle backslash contextually
       if (in_single)
       {
-        // In single quotes, backslash is literal
         current += '\\';
         current += c;
       }
       else if (in_double)
       {
-        // In double quotes, only certain chars are escaped
         if (c == '"' || c == '\\' || c == '$' || c == '`')
           current += c;
         else
@@ -45,7 +147,6 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
       }
       else
       {
-        // Outside quotes: backslash escapes the next char
         current += c;
       }
       escaped = false;
@@ -62,7 +163,8 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
     {
       in_double = !in_double;
     }
-    else if (std::isspace(static_cast<unsigned char>(c)) && !in_single && !in_double)
+    else if (std::isspace(static_cast<unsigned char>(c)) && !in_single &&
+             !in_double)
     {
       if (!current.empty())
       {
@@ -80,34 +182,10 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
     args.push_back(current);
 }
 
-// int redir_stdout(std::string fl_nm)
-// {
-//   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-//   if (fd == -1)
-//   {
-//     perror("open failed");
-//     return INT_MIN;
-//   }
-//   int saved_stdout = dup(STDOUT_FILENO);
-//   dup2(fd, STDOUT_FILENO);
-//   close(fd);
-//   return saved_stdout;
-// }
-// int redis_stderr(std::string fl_nm)
-// {
-//   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-//   if (fd == -1)
-//   {
-//     perror("open failed");
-//     return INT_MIN;
-//   }
-//   int saved_stderr = dup(STDERR_FILENO);
-//   dup2(fd, STDERR_FILENO);
-//   close(fd);
-//   return saved_stderr;
-// }
-
-int redis_handler(int redis_arg,std::string &fl_nm,int trunc= O_TRUNC)
+// ---------------------------------------------
+// Redirection Helpers
+// ---------------------------------------------
+int redis_handler(int redis_arg, std::string &fl_nm, int trunc = O_TRUNC)
 {
   int fd = open(fl_nm.c_str(), O_WRONLY | O_CREAT | trunc, 0644);
   if (fd == -1)
@@ -120,38 +198,21 @@ int redis_handler(int redis_arg,std::string &fl_nm,int trunc= O_TRUNC)
   close(fd);
   return saved_fd;
 }
-void redis_end(int redis_arg,int saved_fd)
+
+void redis_end(int redis_arg, int saved_fd)
 {
   dup2(saved_fd, redis_arg);
   close(saved_fd);
 }
-// void redir_close_stdout(int saved_stdout)
-// {
-//   dup2(saved_stdout, STDOUT_FILENO);
-//   close(saved_stdout);
-// }
-// void redis_close_stderr(int saved_stderr)
-// {
-//   dup2(saved_stderr, STDERR_FILENO);
-//   close(saved_stderr);
-// }
 
-
-    std::string
-    findExecutableInPath(const std::string &executableName)
+ 
+ 
+std::string findExecutableInPath(const std::string &executableName)
 {
-  /*
-  Given an executable name, this function searches through the directories
-  listed in PATH environment variable and returns the full path of the
-  executable if found and is executable. Otherwise, it returns an empty string.
-  */
-
-  // If name has a slash, treat it as a path and check executability directly.
   if (executableName.find('/') != std::string::npos)
   {
     std::filesystem::path fp(executableName);
-    if (std::filesystem::exists(fp) &&
-        access(fp.c_str(), X_OK) == 0)
+    if (std::filesystem::exists(fp) && access(fp.c_str(), X_OK) == 0)
     {
       return fp.string();
     }
@@ -261,7 +322,6 @@ int echoCommand(const std::vector<std::string> &args)
   if (args.empty() || args[0] != "echo")
     return -1;
 
-  // Everything after "echo" is printed as-is (already parsed by parseArgs).
   for (size_t i = 1; i < args.size(); ++i)
   {
     if (i > 1)
@@ -284,10 +344,6 @@ int typeCommand(const std::vector<std::string> &args)
   }
 
   const std::string &word = args[1];
-
-  std::map<std::string, std::string> builtins = {
-      {"echo", "builtin"}, {"exit", "builtin"}, {"type", "builtin"}, {"pwd", "builtin"}, {"cd", "builtin"}};
-
   auto it = builtins.find(word);
   if (it != builtins.end())
   {
@@ -314,16 +370,13 @@ int runExecutable(const std::vector<std::string> &args)
   std::string path = findExecutableInPath(args[0]);
   if (path.empty())
   {
-    return -1; // not found; let caller print "command not found"
+    return -1;
   }
 
-  // Build argv array
   std::vector<char *> argv;
   argv.reserve(args.size() + 1);
   for (const auto &s : args)
-  {
     argv.push_back(const_cast<char *>(s.c_str()));
-  }
   argv.push_back(nullptr);
 
   pid_t pid = fork();
@@ -354,18 +407,29 @@ int runExecutable(const std::vector<std::string> &args)
   }
 }
 
+// ---------------------------------------------
+// Main Shell Loop
+// ---------------------------------------------
 int main()
 {
+  // ✅ CHANGE: insert builtins into Trie
+  for (auto &p : builtins)
+    t.insert(p.first);
+
+  using_history();                                    // ✅ CHANGE: initialize history
+  rl_attempted_completion_function = trie_completion; // ✅ CHANGE: hook our completion
 
   while (1)
   {
-    std::cout << std::unitbuf;
-    std::cerr << std::unitbuf;
-    std::cout << "$ " << std::flush;
+    char *input = readline("$ "); // ✅ CHANGE: use readline for input
+    if (!input)
+      break; // Ctrl+D
 
-    std::string line;
-    if (!std::getline(std::cin, line))
-      break;
+    if (*input)
+      add_history(input);
+
+    std::string line(input);
+    free(input);
 
     if (line.empty())
       continue;
@@ -380,37 +444,37 @@ int main()
 
     if (argSize >= 2)
     {
-      if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>" || args[argSize - 2] == ">>" || args[argSize - 2] == "1>>"))
+      if ((args[argSize - 2] == ">" || args[argSize - 2] == "1>" ||
+           args[argSize - 2] == ">>" || args[argSize - 2] == "1>>"))
       {
         redis_arg = STDOUT_FILENO;
-        if(args[argSize - 2] == ">>" || args[argSize - 2] == "1>>")
+        if (args[argSize - 2] == ">>" || args[argSize - 2] == "1>>")
         {
           trunc = O_APPEND;
         }
       }
-      else if (args[argSize - 2] == "2>" || args[argSize - 2] == "2>>")
+      else if (args[argSize - 2] == "2>" ||
+               args[argSize - 2] == "2>>")
       {
         redis_arg = STDERR_FILENO;
-        if(args[argSize - 2] == "2>>")
+        if (args[argSize - 2] == "2>>")
         {
           trunc = O_APPEND;
         }
       }
     }
-    if(redis_arg !=-1)
+
+    if (redis_arg != -1)
     {
-      
-      saved_fd = redis_handler(redis_arg,args[argSize - 1],trunc);
+      saved_fd = redis_handler(redis_arg, args[argSize - 1], trunc);
       args.pop_back();
       args.pop_back();
     }
-
 
     if (args.empty())
       continue;
 
     int code = -1;
-
     code = cdCommand(args);
     if (code == -1)
       code = pwdCommand(args);
@@ -426,10 +490,11 @@ int main()
     {
       std::cout << args[0] << ": command not found\n";
     }
-    if(redis_arg!=-1)
+
+    if (redis_arg != -1)
     {
       std::cout.flush();
-      redis_end(redis_arg,saved_fd);
+      redis_end(redis_arg, saved_fd);
       std::cout.flush();
     }
 
