@@ -204,7 +204,39 @@ void redis_end(int redis_arg, int saved_fd)
   dup2(saved_fd, redis_arg);
   close(saved_fd);
 }
+std::vector<std::string> findAllExecutables()
+{
+  std::vector<std::string> executables;
+  const char *env_p = getenv("PATH");
+  if (!env_p)
+    return executables;
 
+  std::string pathEnv(env_p);
+  std::stringstream sspath(pathEnv);
+  std::string dir;
+  while (std::getline(sspath, dir, ':'))
+  {
+    if (dir.empty())
+      continue;
+    try
+    {
+      for (const auto &entry : std::filesystem::directory_iterator(dir))
+      {
+        std::filesystem::path filePath = entry.path();
+        if (std::filesystem::exists(filePath) &&
+            access(filePath.c_str(), X_OK) == 0)
+        {
+          executables.push_back(filePath.filename().string());
+        }
+      }
+    }
+    catch (const std::filesystem::filesystem_error &)
+    {
+      continue;
+    }
+  }
+  return executables;
+}
  
  
 std::string findExecutableInPath(const std::string &executableName)
@@ -412,7 +444,9 @@ int runExecutable(const std::vector<std::string> &args)
 // ---------------------------------------------
 int main()
 {
-  // ✅ CHANGE: insert builtins into Trie
+  std::vector<std::string> executables = findAllExecutables();
+  for (const auto &exe : executables)
+    t.insert(exe);
   for (auto &p : builtins)
     t.insert(p.first);
 
