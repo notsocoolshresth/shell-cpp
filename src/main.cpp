@@ -327,6 +327,13 @@ int historyCommand(const std::vector<std::string> &args)
     // close(flnm);
     return 0;
   }
+  else if(args[1]=="-a")
+  {
+    const char* name = args[2].c_str();
+    // HIST_ENTRY **the_list = history_list(); 
+    append_history(1, name);
+    // close(flnm);
+    return 0;
 
    int history_base = history_base;
   
