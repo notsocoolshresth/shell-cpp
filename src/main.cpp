@@ -319,7 +319,16 @@ int historyCommand(const std::vector<std::string> &args)
     // close(flnm);
     return 0;
   }
-  int history_base = history_base;
+  else if(args[1]=="-w")
+  {
+    const char* name = args[2].c_str();
+    // HIST_ENTRY **the_list = history_list(); 
+    write_history(name);
+    // close(flnm);
+    return 0;
+  }
+
+   int history_base = history_base;
   
 
   HIST_ENTRY **the_list = history_list();
