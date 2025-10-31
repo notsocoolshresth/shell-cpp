@@ -331,9 +331,10 @@ int historyCommand(const std::vector<std::string> &args)
   {
     const char* name = args[2].c_str();
     // HIST_ENTRY **the_list = history_list(); 
-    append_history(1, name);
+    append_history(history_length, name);
     // close(flnm);
     return 0;
+  }
 
    int history_base = history_base;
   
