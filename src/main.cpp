@@ -12,6 +12,7 @@
 #include <sstream>   //for stringstream
 #include <readline/readline.h> //for tab completion
 #include <readline/history.h> //for command history
+#include <cctype> //for isdigit
 
 // ---------------------------------------------
 // Trie Implementation
@@ -300,8 +301,26 @@ int historyCommand(const std::vector<std::string> &args)
   if (args.empty() || args[0] != "history")
     return -1;
 
-  int limit = args.size() >= 2 ? std::stoi(args[1]) : 0;
+  int limit = 0;
+  try
+  {
+    limit = (args.size() >= 2) ? std::stoi(args[1]) : 0;
+  }
+  catch(const std::exception& e)
+  {
+    limit = 0;
+  }
+  
+  if(args[1]=="-r")
+  {
+    const char* name = args[2].c_str();
+    // HIST_ENTRY **the_list = history_list(); 
+    read_history(name);
+    // close(flnm);
+    return 0;
+  }
   int history_base = history_base;
+  
 
   HIST_ENTRY **the_list = history_list();
   if (the_list)
