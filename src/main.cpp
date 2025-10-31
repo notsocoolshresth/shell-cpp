@@ -24,7 +24,7 @@ int typeCommand(const std::vector<std::string> &args);
 int pwdCommand(const std::vector<std::string> &args);
 int cdCommand(const std::vector<std::string> &args);
 int historyCommand(const std::vector<std::string> &args);
-
+int last_added_history_index = 0;
 std::map<std::string, std::function<int(const std::vector<std::string>)>> builtins = {
     {"echo", echoCommand},
     {"exit", exitShell},
@@ -331,7 +331,14 @@ int historyCommand(const std::vector<std::string> &args)
   {
     const char* name = args[2].c_str();
     // HIST_ENTRY **the_list = history_list(); 
-    append_history(history_length, name);
+    HIST_ENTRY **the_list = history_list();
+    int total = 0;
+    if (the_list) { while (the_list[total]) ++total; }
+    int nelements = total - last_added_history_index;
+    if (nelements > 0) {
+      append_history(nelements, name);
+      last_added_history_index = total;
+    }
     // close(flnm);
     return 0;
   }
