@@ -657,7 +657,38 @@ int runner(const std::vector<std::string> &args)
   }
 }
 
+void historySetup()
+{
+  using_history();
 
+  // Prefer HISTFILE from environment if present, otherwise fallback to HOME/.codecrafters_shell_history
+  const char *env_hist = getenv("HISTFILE");
+  std::string histfile;
+  if (env_hist && *env_hist)
+  {
+    histfile = std::string(env_hist);
+  }
+  
+
+  // Read previous history (ignore errors)
+  read_history(histfile.c_str());
+
+  // Initialize last_added_history_index so "history -a" only appends new entries
+  HIST_ENTRY **the_list = history_list();
+  int total = 0;
+  if (the_list) { while (the_list[total]) ++total; }
+  last_added_history_index = total;
+
+  // Keep the histfile path alive until program exit and register writer
+  static std::string *saved_histfile = nullptr;
+  saved_histfile = new std::string(histfile);
+
+  // On exit write the whole history back to the same file (preserves old + new)
+  atexit([]() {
+    if (saved_histfile && !saved_histfile->empty())
+      write_history(saved_histfile->c_str());
+  });
+}
 
 int exitShell(const std::vector<std::string> &args)
 {
