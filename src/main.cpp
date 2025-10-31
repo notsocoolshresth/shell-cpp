@@ -314,23 +314,18 @@ int historyCommand(const std::vector<std::string> &args)
   if(args[1]=="-r")
   {
     const char* name = args[2].c_str();
-    // HIST_ENTRY **the_list = history_list(); 
     read_history(name);
-    // close(flnm);
     return 0;
   }
   else if(args[1]=="-w")
   {
     const char* name = args[2].c_str();
-    // HIST_ENTRY **the_list = history_list(); 
     write_history(name);
-    // close(flnm);
     return 0;
   }
   else if(args[1]=="-a")
   {
     const char* name = args[2].c_str();
-    // HIST_ENTRY **the_list = history_list(); 
     HIST_ENTRY **the_list = history_list();
     int total = 0;
     if (the_list) { while (the_list[total]) ++total; }
@@ -339,21 +334,22 @@ int historyCommand(const std::vector<std::string> &args)
       append_history(nelements, name);
       last_added_history_index = total;
     }
-    // close(flnm);
     return 0;
   }
 
-   int history_base = history_base;
+  int history_base = history_base;
   
 
   HIST_ENTRY **the_list = history_list();
   if (the_list)
   {
     if(limit ==0)
-    {for (int i = 0; the_list[i]; i++)
     {
-      std::cout << i+1 << "  " << the_list[i]->line << std::endl;
-    }}
+      for (int i = 0; the_list[i]; i++)
+      {
+        std::cout << i+1 << "  " << the_list[i]->line << std::endl;
+      }
+    }
     else
     {
       int start = 0;
@@ -527,8 +523,6 @@ int runExecutable(const std::vector<std::string> &args)
 
 int pipe_helper_runner(const std::vector<std::string> &args)
 {
-  
-  
     auto it = builtins.find(args[0]);
     if (it != builtins.end())
     {
@@ -556,15 +550,10 @@ int pipe_helper_runner(const std::vector<std::string> &args)
       perror("execv failed");
       _exit(1);
     }
-  
-  
   return 0;
 }
 int pipe_runner(const std::vector<std::string>& args)
 {
-    //--------------------------------------------------------------
-    // Split tokens into individual commands
-    //--------------------------------------------------------------
     std::vector<std::vector<std::string>> commands;
     std::vector<std::string> current;
     for (auto& a : args) {
@@ -580,9 +569,6 @@ int pipe_runner(const std::vector<std::string>& args)
     int n = static_cast<int>(commands.size());
     if (n == 0) return 0;
 
-    //--------------------------------------------------------------
-    // Create N‑1 pipes
-    //--------------------------------------------------------------
     std::vector<int[2]> pipes(n - 1);
     for (int i = 0; i < n - 1; ++i) {
         if (pipe(pipes[i]) == -1) {
@@ -591,9 +577,6 @@ int pipe_runner(const std::vector<std::string>& args)
         }
     }
 
-    //--------------------------------------------------------------
-    // Fork one child per command
-    //--------------------------------------------------------------
     for (int i = 0; i < n; ++i) {
 
         pid_t pid = fork();
@@ -603,43 +586,30 @@ int pipe_runner(const std::vector<std::string>& args)
         }
 
         if (pid == 0) {
-            // ------------------ CHILD PROCESS ---------------------
-
-            //  a) connect previous pipe -> stdin
             if (i > 0) {
                 dup2(pipes[i - 1][0], STDIN_FILENO);
             }
 
-            //  b) connect next pipe -> stdout
             if (i < n - 1) {
                 dup2(pipes[i][1], STDOUT_FILENO);
             }
 
-            //  c) close *all* pipe fds (very important)
             for (int k = 0; k < n - 1; ++k) {
                 close(pipes[k][0]);
                 close(pipes[k][1]);
             }
 
-            //  d) run builtin or exec external
             pipe_helper_runner(commands[i]);
 
             _exit(0);
         }
-        // -------------------- PARENT CONTINUES --------------------
     }
 
-    //--------------------------------------------------------------
-    // Parent closes every pipe fd it still holds
-    //--------------------------------------------------------------
     for (int i = 0; i < n - 1; ++i) {
         close(pipes[i][0]);
         close(pipes[i][1]);
     }
 
-    //--------------------------------------------------------------
-    // Wait for all children
-    //--------------------------------------------------------------
     for (int i = 0; i < n; ++i) wait(nullptr);
 
     return 0;
@@ -657,33 +627,36 @@ int runner(const std::vector<std::string> &args)
   }
 }
 
+// ✅ fixed historySetup only
 void historySetup()
 {
   using_history();
 
-  // Prefer HISTFILE from environment if present, otherwise fallback to HOME/.codecrafters_shell_history
   const char *env_hist = getenv("HISTFILE");
   std::string histfile;
   if (env_hist && *env_hist)
   {
     histfile = std::string(env_hist);
   }
-  
+  else
+  {
+    const char *home = getenv("HOME");
+    if (home)
+      histfile = std::string(home) + "/.myshell_history";
+    else
+      histfile = ".myshell_history";
+  }
 
-  // Read previous history (ignore errors)
   read_history(histfile.c_str());
 
-  // Initialize last_added_history_index so "history -a" only appends new entries
   HIST_ENTRY **the_list = history_list();
   int total = 0;
   if (the_list) { while (the_list[total]) ++total; }
   last_added_history_index = total;
 
-  // Keep the histfile path alive until program exit and register writer
   static std::string *saved_histfile = nullptr;
   saved_histfile = new std::string(histfile);
 
-  // On exit write the whole history back to the same file (preserves old + new)
   atexit([]() {
     if (saved_histfile && !saved_histfile->empty())
       write_history(saved_histfile->c_str());
@@ -708,15 +681,17 @@ int main()
   for (auto &p : builtins)
     t.insert(p.first);
 
+  // ✅ Initialize history correctly
+  historySetup();
 
   using_history();                                   
-  rl_attempted_completion_function = trie_completion; // ✅ CHANGE: hook our completion
+  rl_attempted_completion_function = trie_completion;
 
   while (1)
   {
     char *input = readline("$ "); 
     if (!input)
-      break; // Ctrl+D
+      break;
 
     if (*input)
       add_history(input);
@@ -775,17 +750,15 @@ int main()
         break;
       }
     }
-  int code=-1;
-  if(pipe_found)
-  {
+    int code=-1;
+    if(pipe_found)
+    {
       code = pipe_runner(args);
-  }
-  else
-  {
-     code = runner(args);
-  }
-
-   
+    }
+    else
+    {
+      code = runner(args);
+    }
 
     if (code == -1)
     {
