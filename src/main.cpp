@@ -22,13 +22,15 @@ int exitShell(const std::vector<std::string> &args);
 int typeCommand(const std::vector<std::string> &args);
 int pwdCommand(const std::vector<std::string> &args);
 int cdCommand(const std::vector<std::string> &args);
+int historyCommand(const std::vector<std::string> &args);
 
 std::map<std::string, std::function<int(const std::vector<std::string>)>> builtins = {
     {"echo", echoCommand},
     {"exit", exitShell},
     {"type", typeCommand},
     {"pwd", pwdCommand},
-    {"cd", cdCommand}
+    {"cd", cdCommand},
+    {"history", historyCommand}
 };
 struct trie
 {
@@ -293,7 +295,21 @@ std::string findExecutableInPath(const std::string &executableName)
   }
   return "";
 }
+int historyCommand(const std::vector<std::string> &args)
+{
+  if (args.empty() || args[0] != "history")
+    return -1;
 
+  HIST_ENTRY **the_list = history_list();
+  if (the_list)
+  {
+    for (int i = 0; the_list[i]; i++)
+    {
+      std::cout << i + history_base << "  " << the_list[i]->line << std::endl;
+    }
+  }
+  return 0;
+}
 int exitFromShell(const std::vector<std::string> &args)
 {
   if (args.empty() || args[0] != "exit")
