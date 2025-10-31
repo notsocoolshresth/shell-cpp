@@ -44,5 +44,5 @@
         "stdio.h": "c",
         "cstring": "cpp"
     },
-    "C_Cpp.errorSquiggles": "disabled"
+    "C_Cpp.errorSquiggles": "enabled"
 }

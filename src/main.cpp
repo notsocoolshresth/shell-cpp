@@ -1,27 +1,35 @@
-#include <filesystem>
+#include <filesystem>  //for directory iteration
 #include <iostream>
-#include <limits.h>
+#include <limits.h>  //for INT_MIN
 #include <map>
 #include <stdlib.h>
 #include <string>
 #include <sys/wait.h>
-#include <unistd.h>
+#include <unistd.h>  //for fork, exec, dup etc
 #include <vector>
-#include <fcntl.h>
-#include <functional>
-#include <sstream> // ✅ CHANGE: needed for std::stringstream
-#include <readline/readline.h>
-#include <readline/history.h>
-
-// ---------------------------------------------
-// Builtins Map
-// ---------------------------------------------
-std::map<std::string, std::string> builtins = {
-    {"echo", "builtin"}, {"exit", "builtin"}, {"type", "builtin"}, {"pwd", "builtin"}, {"cd", "builtin"}};
+#include <fcntl.h>   //for redirection flags
+#include <functional> // for std::function<void(...)>
+#include <sstream>   //for stringstream
+#include <readline/readline.h> //for tab completion
+#include <readline/history.h> //for command history
 
 // ---------------------------------------------
 // Trie Implementation
 // ---------------------------------------------
+
+int echoCommand(const std::vector<std::string> &args);
+int exitShell(const std::vector<std::string> &args);
+int typeCommand(const std::vector<std::string> &args);
+int pwdCommand(const std::vector<std::string> &args);
+int cdCommand(const std::vector<std::string> &args);
+
+std::map<std::string, std::function<int(const std::vector<std::string>)>> builtins = {
+    {"echo", echoCommand},
+    {"exit", exitShell},
+    {"type", typeCommand},
+    {"pwd", pwdCommand},
+    {"cd", cdCommand}
+};
 struct trie
 {
   bool isEnd;
@@ -35,7 +43,7 @@ private:
   trie *root;
 
 public:
-  Trie() { root = new trie(); } // ✅ CHANGE: define constructor (was missing)
+  Trie() { root = new trie(); } 
 
   void insert(const std::string &word)
   {
@@ -87,7 +95,7 @@ public:
 // ---------------------------------------------
 // Global Trie and Readline Completion Functions
 // ---------------------------------------------
-Trie t; // ✅ CHANGE: properly constructs Trie now
+Trie t;
 
 char *trie_generator(const char *text, int state)
 {
@@ -181,6 +189,7 @@ void parseArgs(const std::string &command, std::vector<std::string> &args)
   if (!current.empty())
     args.push_back(current);
 }
+
 
 // ---------------------------------------------
 // Redirection Helpers
@@ -379,7 +388,7 @@ int typeCommand(const std::vector<std::string> &args)
   auto it = builtins.find(word);
   if (it != builtins.end())
   {
-    std::cout << word << " is a shell " << it->second << "\n";
+    std::cout << word << " is a shell builtin" << "\n";
     return 0;
   }
 
@@ -439,9 +448,150 @@ int runExecutable(const std::vector<std::string> &args)
   }
 }
 
-// ---------------------------------------------
-// Main Shell Loop
-// ---------------------------------------------
+int pipe_helper_runner(const std::vector<std::string> &args)
+{
+  
+  
+    auto it = builtins.find(args[0]);
+    if (it != builtins.end())
+    {
+      int code = it->second(args);
+      return code;
+      
+    }
+    else
+    {
+      if (args.empty())
+        return -1;
+
+      std::string path = findExecutableInPath(args[0]);
+      if (path.empty())
+      {
+        return -1;
+      }
+
+      std::vector<char *> argv;
+      argv.reserve(args.size() + 1);
+      for (const auto &s : args)
+        argv.push_back(const_cast<char *>(s.c_str()));
+      argv.push_back(nullptr);
+      execv(path.c_str(), argv.data());
+      perror("execv failed");
+      _exit(1);
+    }
+  
+  
+  return 0;
+}
+int pipe_runner(const std::vector<std::string>& args)
+{
+    //--------------------------------------------------------------
+    // Split tokens into individual commands
+    //--------------------------------------------------------------
+    std::vector<std::vector<std::string>> commands;
+    std::vector<std::string> current;
+    for (auto& a : args) {
+        if (a == "|") {
+            if (!current.empty()) commands.push_back(current);
+            current.clear();
+        } else {
+            current.push_back(a);
+        }
+    }
+    if (!current.empty()) commands.push_back(current);
+
+    int n = static_cast<int>(commands.size());
+    if (n == 0) return 0;
+
+    //--------------------------------------------------------------
+    // Create N‑1 pipes
+    //--------------------------------------------------------------
+    std::vector<int[2]> pipes(n - 1);
+    for (int i = 0; i < n - 1; ++i) {
+        if (pipe(pipes[i]) == -1) {
+            perror("pipe");
+            return -1;
+        }
+    }
+
+    //--------------------------------------------------------------
+    // Fork one child per command
+    //--------------------------------------------------------------
+    for (int i = 0; i < n; ++i) {
+
+        pid_t pid = fork();
+        if (pid == -1) {
+            perror("fork");
+            return -1;
+        }
+
+        if (pid == 0) {
+            // ------------------ CHILD PROCESS ---------------------
+
+            //  a) connect previous pipe -> stdin
+            if (i > 0) {
+                dup2(pipes[i - 1][0], STDIN_FILENO);
+            }
+
+            //  b) connect next pipe -> stdout
+            if (i < n - 1) {
+                dup2(pipes[i][1], STDOUT_FILENO);
+            }
+
+            //  c) close *all* pipe fds (very important)
+            for (int k = 0; k < n - 1; ++k) {
+                close(pipes[k][0]);
+                close(pipes[k][1]);
+            }
+
+            //  d) run builtin or exec external
+            pipe_helper_runner(commands[i]);
+
+            _exit(0);
+        }
+        // -------------------- PARENT CONTINUES --------------------
+    }
+
+    //--------------------------------------------------------------
+    // Parent closes every pipe fd it still holds
+    //--------------------------------------------------------------
+    for (int i = 0; i < n - 1; ++i) {
+        close(pipes[i][0]);
+        close(pipes[i][1]);
+    }
+
+    //--------------------------------------------------------------
+    // Wait for all children
+    //--------------------------------------------------------------
+    for (int i = 0; i < n; ++i) wait(nullptr);
+
+    return 0;
+}
+int runner(const std::vector<std::string> &args)
+{
+  auto it = builtins.find(args[0]);
+  if (it != builtins.end())
+  {
+    return it->second(args);
+  }
+  else
+  {
+    return runExecutable(args);
+  }
+}
+
+
+
+int exitShell(const std::vector<std::string> &args)
+{
+  int exit_code = exitFromShell(args);
+  if (exit_code != -1)
+  {
+    exit(exit_code);
+  }
+  return 0;
+}
+
 int main()
 {
   std::vector<std::string> executables = findAllExecutables();
@@ -450,12 +600,12 @@ int main()
   for (auto &p : builtins)
     t.insert(p.first);
 
-  using_history();                                    // ✅ CHANGE: initialize history
+  using_history();                                   
   rl_attempted_completion_function = trie_completion; // ✅ CHANGE: hook our completion
 
   while (1)
   {
-    char *input = readline("$ "); // ✅ CHANGE: use readline for input
+    char *input = readline("$ "); 
     if (!input)
       break; // Ctrl+D
 
@@ -496,7 +646,7 @@ int main()
           trunc = O_APPEND;
         }
       }
-    }
+    } 
 
     if (redis_arg != -1)
     {
@@ -507,19 +657,27 @@ int main()
 
     if (args.empty())
       continue;
+    bool pipe_found = false;
+    for(const auto &arg: args)
+    {
+      if(arg=="|")
+      {
+        pipe_found = true;
+        break;
+      }
+    }
+  int code=-1;
+  if(pipe_found)
+  {
+      code = pipe_runner(args);
+  }
+  else
+  {
+     code = runner(args);
+  }
 
-    int code = -1;
-    code = cdCommand(args);
-    if (code == -1)
-      code = pwdCommand(args);
-    if (code == -1)
-      code = exitFromShell(args);
-    if (code == -1)
-      code = echoCommand(args);
-    if (code == -1)
-      code = typeCommand(args);
-    if (code == -1)
-      code = runExecutable(args);
+   
+
     if (code == -1)
     {
       std::cout << args[0] << ": command not found\n";
@@ -532,10 +690,7 @@ int main()
       std::cout.flush();
     }
 
-    if (code >= 0 && args[0] == "exit")
-    {
-      return code;
-    }
+    exitShell(args);
   }
   return 0;
 }
