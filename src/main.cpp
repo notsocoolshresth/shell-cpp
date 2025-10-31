@@ -633,7 +633,7 @@ int main()
     t.insert(exe);
   for (auto &p : builtins)
     t.insert(p.first);
-  std::cout<<executables.size()<<std::endl;
+
 
   using_history();                                   
   rl_attempted_completion_function = trie_completion; // ✅ CHANGE: hook our completion
