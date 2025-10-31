@@ -300,14 +300,32 @@ int historyCommand(const std::vector<std::string> &args)
   if (args.empty() || args[0] != "history")
     return -1;
 
+  int limit = args.size() >= 2 ? std::stoi(args[1]) : 0;
+  int history_base = history_base;
+
   HIST_ENTRY **the_list = history_list();
   if (the_list)
   {
-    for (int i = 0; the_list[i]; i++)
+    if(limit ==0)
+    {for (int i = 0; the_list[i]; i++)
     {
-      std::cout << i + history_base << "  " << the_list[i]->line << std::endl;
+      std::cout << i+1 << "  " << the_list[i]->line << std::endl;
+    }}
+    else
+    {
+      int start = 0;
+      for (int i = 0; the_list[i]; i++)
+      {
+        start++;
+      }
+      start = std::max(0, start - limit);
+      for (int i = start; the_list[i]; i++)
+      {
+        std::cout << i+1  << "  " << the_list[i]->line << std::endl;
+      }
     }
   }
+
   return 0;
 }
 int exitFromShell(const std::vector<std::string> &args)
@@ -615,6 +633,7 @@ int main()
     t.insert(exe);
   for (auto &p : builtins)
     t.insert(p.first);
+  std::cout<<executables.size()<<std::endl;
 
   using_history();                                   
   rl_attempted_completion_function = trie_completion; // ✅ CHANGE: hook our completion
